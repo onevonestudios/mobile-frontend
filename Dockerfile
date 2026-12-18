@@ -38,9 +38,9 @@ COPY --from=builder /app/public ./public
 
 USER nextjs
 
-EXPOSE 3002
+EXPOSE 3009
 
-ENV PORT=3002
+ENV PORT=3009
 ENV HOSTNAME="0.0.0.0"
 
 CMD ["bun", "server.js"]
