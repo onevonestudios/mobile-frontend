@@ -1,0 +1,167 @@
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@100;200;300;400;500;600;700;800;900&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 215 28% 17%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 215 28% 17%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 28% 17%;
+
+    --primary: 168 100% 41%;
+    --primary-foreground: 215 28% 17%;
+
+    --secondary: 210 40% 98%;
+    --secondary-foreground: 215 28% 17%;
+
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent-purple: 270 91% 65%;
+    --accent-purple-foreground: 0 0% 100%;
+
+    --accent-coral: 9 100% 70%;
+    --accent-coral-foreground: 0 0% 100%;
+
+    --accent: 210 40% 96%;
+    --accent-foreground: 215 28% 17%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 170 100% 20%;
+
+    --radius: 0.5rem;
+
+    --surface: 210 40% 98%;
+  }
+
+  .dark {
+    --background: 222 84% 5%;
+    --foreground: 210 40% 98%;
+    --card: 222 84% 5%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 84% 5%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 168 100% 41%;
+    --primary-foreground: 215 28% 17%;
+    --secondary: 217 33% 18%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 18%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 18%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 33% 18%;
+    --input: 217 33% 18%;
+    --ring: 168 100% 41%;
+    --accent-purple: 270 91% 65%;
+    --accent-coral: 9 100% 70%;
+    --surface: 217 33% 18%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Lexend', sans-serif;
+  }
+
+}
+
+@layer components {
+  .glass-nav {
+    backdrop-filter: blur(16px);
+    background-color: rgba(255, 255, 255, 0.85);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  }
+
+  .glow-card {
+    @apply transition-all duration-300 bg-white border border-slate-100 shadow-sm rounded-2xl;
+  }
+  
+  .glow-card:hover {
+    box-shadow: 0 8px 30px -5px hsl(var(--primary) / 0.15);
+    border-color: hsl(var(--primary) / 0.2);
+  }
+
+  .grid-pattern {
+    background-image:
+      linear-gradient(to right, hsl(var(--primary) / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--primary) / 0.05) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+  }
+
+  .text-gradient-primary {
+    @apply text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent-purple;
+  }
+
+  .play-dialog {
+    max-height: min(90dvh, calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    scroll-padding-block: 1rem 9rem;
+  }
+
+  /* Let the actions scroll with the content on short landscape screens. */
+  @media (min-height: 420px) {
+    .play-dialog-actions {
+      position: sticky;
+      bottom: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .play-dialog[data-state="open"] {
+      animation: play-dialog-in 260ms cubic-bezier(.2,.85,.32,1.1);
+    }
+    .play-dialog[data-state="closed"] {
+      animation: play-dialog-out 150ms ease-in;
+    }
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes play-dialog-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 16px)) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+@keyframes play-dialog-out {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(.98); }
+}
+
+@keyframes radar-ping {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+.animate-radar-ping {
+  animation: radar-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.animate-live-pulse {
+  animation: live-pulse 1.4s ease-in-out infinite;
+}

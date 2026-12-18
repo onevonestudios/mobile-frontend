@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80">
+  <defs>
+    <linearGradient id="metal">
+      <stop stop-color="#ec8119"/><stop offset=".22" stop-color="#ffda40"/><stop offset=".43" stop-color="#fff5b0"/>
+      <stop offset=".6" stop-color="#ffc42b"/><stop offset="1" stop-color="#e57011"/>
+    </linearGradient>
+    <radialGradient id="gem" cx=".3" cy=".2" r=".9">
+      <stop stop-color="#b9ffe2"/><stop offset=".4" stop-color="#12ad7a"/><stop offset="1" stop-color="#03563b"/>
+    </radialGradient>
+  </defs>
+  <g transform="rotate(12 52 40)">
+    <path d="M16 31Q50 9 84 31L76 52H24Z" fill="#c56115"/>
+    <path d="M12 22L34 38L50 10L66 38L88 22L78 61Q50 70 22 61Z" fill="url(#metal)" stroke="#ffa824" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M23 55Q50 61 77 55" stroke="#c2670e" stroke-width="5" fill="none"/>
+    <path d="M24 60Q50 66 76 60" stroke="url(#metal)" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <path d="M24 58Q50 64 76 58" stroke="#fff698" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <g fill="url(#metal)"><circle cx="12" cy="21" r="6"/><circle cx="88" cy="21" r="6"/><circle cx="50" cy="10" r="7"/></g>
+    <path d="M50 29L59 42L50 54L41 42Z" fill="url(#gem)" stroke="#fff4a7" stroke-width="2"/>
+    <circle cx="29" cy="46" r="4" fill="#fff8d5"/><circle cx="71" cy="46" r="4" fill="#fff8d5"/>
+  </g>
+  <path d="M79 2Q80 12 88 13Q80 14 79 24Q78 14 70 13Q78 12 79 2M12 43L14 49L20 51L14 53L12 59L10 53L4 51L10 49Z" fill="white"/>
+</svg>

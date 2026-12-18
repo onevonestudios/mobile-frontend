@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 138" fill="none">
+  <defs>
+    <linearGradient id="shirt" x1="0" y1="0" x2=".9" y2="1">
+      <stop stop-color="#60efb6"/><stop offset=".35" stop-color="#1ebd84"/><stop offset=".8" stop-color="#078067"/><stop offset="1" stop-color="#095748"/>
+    </linearGradient>
+    <linearGradient id="panel">
+      <stop stop-color="#054c42"/><stop offset=".4" stop-color="#166654"/><stop offset="1" stop-color="#04382f"/>
+    </linearGradient>
+    <linearGradient id="trim" x2="0" y2="1">
+      <stop stop-color="#fff9ae"/><stop offset="1" stop-color="#ffc042"/>
+    </linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#273544" stop-opacity=".24"/><stop offset="1" stop-color="#273544" stop-opacity="0"/></radialGradient>
+    <path id="spark" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill="#fff"/>
+  </defs>
+  <ellipse cx="76" cy="125" rx="61" ry="9" fill="url(#shadow)"/>
+  <g transform="rotate(-10 76 65)">
+    <path d="M57 14Q76 19 94 14L109 32H41Z" fill="#073830"/>
+    <path d="M54 13Q76 47 96 13L118 22Q123 24 126 30L141 58Q143 62 139 64L117 76L110 65L113 112Q113 119 107 119H43Q37 119 37 112L40 65L33 76L11 64Q7 62 9 58L24 30Q27 24 32 22Z" fill="url(#shirt)"/>
+    <path d="M43 34L53 23V117H39ZM66 31H84V118H66ZM98 22L108 34L111 117H98Z" fill="url(#panel)" opacity=".85"/>
+    <path d="M53 14Q75 50 97 14" stroke="#04382f" stroke-width="9" stroke-linecap="round"/>
+    <path d="M55 12Q75 43 95 12M13 57L34 68M116 68L137 57" stroke="url(#trim)" stroke-width="5" stroke-linecap="round"/>
+    <path d="M33 26L49 20M101 20L117 26" stroke="#caffd7" stroke-width="4" stroke-linecap="round"/>
+    <path d="M40 65L43 40L30 65ZM110 65L107 40L120 65Z" fill="#00372b" opacity=".24"/>
+    <path d="M46 110H104" stroke="#90ebc6" stroke-opacity=".5" stroke-dasharray="3 3"/>
+    <path d="M67 54L76 48H84V86H90V95H61V86H72V62L65 66L60 58Z" fill="#07382e"/>
+    <path d="M76 45H83V83H89V92H60V83H71V59L64 63L59 55Z" fill="#fffde8"/>
+    <path d="M96 35L100 39L105 39L102 44L103 50L96 47L91 50L92 44L88 39L94 39Z" fill="url(#trim)"/>
+  </g>
+  <use href="#spark" x="18" y="27"/><use href="#spark" x="127" y="93"/>
+  <circle cx="133" cy="15" r="4" fill="#ffad4a"/><circle cx="24" cy="105" r="3" fill="white"/>
+</svg>

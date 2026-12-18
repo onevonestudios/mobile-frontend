@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 90" fill="none">
+  <defs>
+    <linearGradient id="leather" x2=".5" y2="1">
+      <stop stop-color="#56caa1"/><stop offset=".4" stop-color="#1c946f"/><stop offset="1" stop-color="#09523f"/>
+    </linearGradient>
+    <linearGradient id="coin" x2=".7" y2="1">
+      <stop stop-color="#fffa9d"/><stop offset=".5" stop-color="#ffdb3c"/><stop offset="1" stop-color="#fb8d0f"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-10 50 45)">
+    <rect x="11" y="22" width="76" height="58" rx="10" fill="#083e36"/>
+    <g transform="rotate(-13 44 35)">
+      <rect x="21" y="11" width="54" height="40" rx="5" fill="#4479dc"/>
+      <path d="M21 23H75" stroke="#1a3060" stroke-width="7"/>
+    </g>
+    <rect x="17" y="25" width="66" height="34" rx="5" fill="#fffbea"/>
+    <rect x="11" y="33" width="78" height="49" rx="9" fill="url(#leather)"/>
+    <rect x="15" y="37" width="70" height="40" rx="6" stroke="#91dcb5" stroke-dasharray="3 3"/>
+    <rect x="62" y="46" width="32" height="22" rx="10" fill="#123d37"/>
+    <rect x="62" y="43" width="32" height="22" rx="10" fill="#41b587"/>
+    <circle cx="73" cy="54" r="5" fill="url(#coin)"/>
+  </g>
+  <circle cx="22" cy="27" r="18" fill="#d8801b"/>
+  <circle cx="22" cy="24" r="18" fill="url(#coin)"/>
+  <circle cx="22" cy="24" r="14" stroke="#e99c19" stroke-width="2"/>
+  <path d="M22 14L25 21L33 22L27 27L28 34L22 30L15 34L17 27L11 22L19 21Z" fill="#df8b17"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112" fill="none">
+  <defs>
+    <linearGradient id="paper" x2=".35" y2="1"><stop stop-color="#fffac2"/><stop offset=".55" stop-color="#ffda53"/><stop offset="1" stop-color="#ffa11a"/></linearGradient>
+    <linearGradient id="seal" x2=".6" y2="1"><stop stop-color="#24c891"/><stop offset="1" stop-color="#06493d"/></linearGradient>
+    <radialGradient id="shade"><stop stop-color="#423f23" stop-opacity=".3"/><stop offset="1" stop-color="#423f23" stop-opacity="0"/></radialGradient>
+    <path id="ticket" d="M20 20H108Q116 20 116 28V42A10 10 0 0 0 116 62V76Q116 84 108 84H20Q12 84 12 76V62A10 10 0 0 0 12 42V28Q12 20 20 20"/>
+  </defs>
+  <ellipse cx="65" cy="102" rx="54" ry="8" fill="url(#shade)"/>
+  <g transform="rotate(-16 64 52)">
+    <use href="#ticket" y="5" fill="#cc7017"/>
+    <use href="#ticket" fill="url(#paper)"/>
+    <path d="M19 34V30Q19 26 23 26H76" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    <path d="M82 21V84" stroke="#ad6118" stroke-width="3" stroke-dasharray="6 4"/>
+    <path d="M92 35V69M99 35V69M104 35V69" stroke="#774421" stroke-width="3"/>
+    <circle cx="49" cy="53" r="23" fill="url(#seal)"/>
+    <path d="M49 34L54 46L67 47L57 56L60 69L49 62L38 69L41 56L31 47L44 46Z" fill="#fff7bc"/>
+  </g>
+  <path d="M19 5Q20 15 30 16Q20 17 19 28Q18 17 8 16Q18 15 19 5M105 74L108 83L117 86L108 89L105 98L102 89L93 86L102 83Z" fill="white"/>
+</svg>

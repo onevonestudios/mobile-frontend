@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 138 120" fill="none">
+  <defs>
+    <linearGradient id="paper" x2=".6" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#fff2cc"/></linearGradient>
+    <linearGradient id="flap" x2=".2" y2="1"><stop stop-color="#ffe77a"/><stop offset="1" stop-color="#ff9821"/></linearGradient>
+    <linearGradient id="stamp" x2=".6" y2="1"><stop stop-color="#32c984"/><stop offset="1" stop-color="#04664c"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#463d2e" stop-opacity=".26"/><stop offset="1" stop-color="#463d2e" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="66" cy="111" rx="56" ry="7" fill="url(#shadow)"/>
+  <g transform="rotate(-9 68 63)">
+    <path d="M15 46L61 12Q68 7 75 12L121 46V98H15Z" fill="#d67619"/>
+    <rect x="30" y="20" width="76" height="66" rx="9" fill="url(#paper)"/>
+    <path d="M44 34H77M44 45H91M44 56H71" stroke="#c2bbdf" stroke-width="5" stroke-linecap="round"/>
+    <path d="M15 46L68 78L121 46V95Q121 103 113 103H23Q15 103 15 95Z" fill="url(#flap)"/>
+    <path d="M17 100L63 67Q68 63 73 67L119 100Q117 104 111 104H26Q19 104 17 100" fill="url(#flap)"/>
+    <path d="M18 98L63 66Q68 62 73 66L118 98" stroke="#ffe891" stroke-width="3"/>
+    <circle cx="103" cy="32" r="22" fill="url(#stamp)"/>
+    <path d="M93 32L100 39L114 24" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M12 12Q13 21 21 22Q13 23 12 32Q11 23 3 22Q11 21 12 12M128 54L130 61L137 63L130 65L128 72L126 65L119 63L126 61Z" fill="white"/>
+</svg>
