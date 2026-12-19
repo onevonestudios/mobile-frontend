@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { ApiError, api, apiForm, errorMessageFrom, unwrap } from "./client";
-import { authApi, fcMobileApi } from "./endpoints";
+import { authApi, fcMobileApi, matchRoomApi } from "./endpoints";
 import { setAccessToken } from "@/lib/auth/tokenMemory";
 
 const realFetch = globalThis.fetch;
@@ -68,6 +68,32 @@ describe("api", () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     await expect(api("/fc-mobile/leaderboard", { auth: false })).rejects.toThrow("nope");
     expect(fetchMock.mock.calls).toHaveLength(1);
+  });
+});
+
+describe("mobile lobby API", () => {
+  it("keeps queue entry independent and binds lobby actions, kits and kickoff to the revision", async () => {
+    const requests: unknown[] = [];
+    globalThis.fetch = mock(async (url: string, init?: RequestInit) => {
+      requests.push([url, init?.method, init?.body && JSON.parse(String(init.body))]);
+      return jsonResponse(200, { data: { revision: 3 } });
+    }) as unknown as typeof fetch;
+
+    await fcMobileApi.joinQueue();
+    await fcMobileApi.retryRoom();
+    const { revision } = await matchRoomApi.mobileLobby("ABC");
+    const share = { action: "share", revision, code: "001", url: "https://s.fcm.ea.com/ABC" } as const;
+    await matchRoomApi.updateMobileLobby("ABC", share);
+    await matchRoomApi.setPresentation("ABC", { side: "HOME", mobileLobbyRevision: revision });
+    await matchRoomApi.start("ABC", revision);
+    expect(requests).toEqual([
+      ["/api/v1/fc-mobile/queue", "POST", undefined],
+      ["/api/v1/fc-mobile/queue/retry-room", "POST", undefined],
+      ["/api/v1/match-rooms/ABC/mobile-lobby", "GET", undefined],
+      ["/api/v1/match-rooms/ABC/mobile-lobby", "POST", share],
+      ["/api/v1/match-rooms/ABC/stream-presentation", "PATCH", { side: "HOME", mobileLobbyRevision: 3 }],
+      ["/api/v1/match-rooms/ABC/start", "POST", { mobileLobbyRevision: 3 }],
+    ]);
   });
 });
 

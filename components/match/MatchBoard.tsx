@@ -47,7 +47,7 @@ export function MatchBoard({ room, userId, phase }: { room: MatchRoom; userId: s
           transition={{ ...spring, damping: 17 }} aria-live="polite"
           className={cn("mb-5 font-bold tracking-tight", beforeKickoff ? "rounded-full bg-play-ink p-3 text-sm text-white" : "text-[clamp(1.75rem,9vw,2.5rem)] tabular-nums")}
         >
-          {beforeKickoff ? "VS" : `${mine} – ${theirs}`}
+          {beforeKickoff ? "VS" : room.matchEndedAt && phase !== "finished" ? "FT" : `${mine} – ${theirs}`}
         </motion.p>
         <Player mine={false} name={fcMobilePlayerName(first ? match.player2 : match.player1)} kit={first ? room.player2KitColor : room.player1KitColor} />
       </div>

@@ -10,14 +10,14 @@ import { CancelMatchButton, OpponentCancelledDialog } from "@/components/match/C
 import { MatchRoomChat } from "@/components/match/MatchRoomChat";
 import { MatchAward, MatchBoard } from "@/components/match/MatchBoard";
 import { PrematchChecklist } from "@/components/match/PrematchChecklist";
-import { ScoreInput } from "@/components/match/ScoreInput";
+import { InPlayStreams, ScoreReportStatus, ScoreSubmit } from "@/components/match/ScoreSubmit";
 import { MobileButton } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
 import { matchRoomApi } from "@/lib/api/endpoints";
 import type { MatchRoom, StreamGate } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { canCancelUnstarted, fcMobilePlayerName, roomPhase, scoreFor, toPlayerOrder, type RoomPhase } from "@/lib/play/playSteps";
+import { canCancelUnstarted, fcMobilePlayerName, roomPhase, type RoomPhase } from "@/lib/play/playSteps";
 
 const ROOM_POLL_MS = 5000;
 
@@ -45,58 +45,17 @@ function ActionCard({
   );
 }
 
-function ScoreSubmit({
-  room,
-  userId,
-  opponentName,
-  submitLabel,
-  onSubmit,
-  pending,
-}: {
-  room: MatchRoom;
-  userId: string;
-  opponentName: string;
-  submitLabel: string;
-  onSubmit: (p1: number, p2: number) => void;
-  pending: boolean;
-}) {
-  const [initialMine, initialTheirs] = scoreFor(userId, room, room.livePlayer1Score, room.livePlayer2Score);
-  const [mine, setMine] = useState(initialMine);
-  const [theirs, setTheirs] = useState(initialTheirs);
-  return (
-    <div className="space-y-4">
-      <ScoreInput
-        opponentName={opponentName}
-        mine={mine}
-        theirs={theirs}
-        onChange={(m, t) => {
-          setMine(m);
-          setTheirs(t);
-        }}
-      />
-      <MobileButton
-        disabled={pending}
-        onClick={() => {
-          const [p1, p2] = toPlayerOrder(userId, room, mine, theirs);
-          onSubmit(p1, p2);
-        }}
-      >
-        {pending && <Loader2 className="motion-safe:animate-spin" />}
-        {submitLabel}
-      </MobileButton>
-    </div>
-  );
-}
-
 function PhasePanel({
   phase,
   room,
   gate,
+  gateFailed,
   userId,
 }: {
   phase: RoomPhase;
   room: MatchRoom;
   gate: StreamGate | null;
+  gateFailed: boolean;
   userId: string;
 }) {
   const queryClient = useQueryClient();
@@ -107,9 +66,11 @@ function PhasePanel({
 
   const action = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["room", code] });
-      void queryClient.invalidateQueries({ queryKey: ["gate", code] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["room", code] }),
+        queryClient.invalidateQueries({ queryKey: ["gate", code] }),
+      ]);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -135,7 +96,7 @@ function PhasePanel({
       return (
         <ActionCard icon={Clock} title={`Waiting for ${opponentName}`}>
           <p className="text-sm text-muted-foreground font-medium">
-            Decide in chat who will create the Head to Head match in FC Mobile. Once you both join this room, the host can share the match code.
+            Once you both join, either player can host and share a private FC Mobile invitation here.
           </p>
           <div className="flex items-center justify-center gap-2 rounded-2xl bg-muted/40 border border-border/50 py-4 text-sm font-bold text-muted-foreground">
             <Loader2 className="size-4 animate-spin text-primary" />
@@ -144,58 +105,56 @@ function PhasePanel({
         </ActionCard>
       );
     case "prematch":
-      return <PrematchChecklist key={room.id} room={room} gate={gate} userId={userId} />;
+      return <PrematchChecklist key={room.id} room={room} gate={gateFailed ? null : gate} userId={userId} />;
     case "in_play":
-      return (
-        <ActionCard icon={Radio} title="Match in progress">
-          <p className="text-sm text-muted-foreground font-medium">Play a live Head to Head. Enter the final score at full time.</p>
-          <ScoreSubmit
-            room={room}
-            userId={userId}
-            opponentName={opponentName}
-            submitLabel="Submit final score"
-            pending={action.isPending}
-            onSubmit={(p1, p2) => run(() => matchRoomApi.end(code, p1, p2))}
-          />
-          <MobileButton
-            tone="secondary"
-            className="border-play-danger/20 text-play-danger hover:bg-red-50"
-            onClick={() => run(() => matchRoomApi.reportDisconnect(code))}
-            disabled={action.isPending || !!room.disconnectReportedAt}
-          >
-            <AlertTriangle className="mr-2 size-4" />
-            {room.disconnectReportedAt ? "Disconnect reported" : "Report a disconnect"}
-          </MobileButton>
-        </ActionCard>
-      );
     case "confirm_score":
       return (
-        <ActionCard icon={CheckCircle2} title="Confirm the final score">
-          <p className="text-sm text-muted-foreground font-medium">If you both agree, points land immediately.</p>
+        <ActionCard
+          icon={phase === "in_play" ? Radio : CheckCircle2}
+          title={phase === "in_play" ? "Match in progress" : "Report the final score"}
+        >
+          {phase === "in_play" && (
+            <InPlayStreams
+              gate={gate}
+              failed={gateFailed}
+              isP1={isP1}
+              pending={action.isPending}
+              retry={(platform) => run(() => matchRoomApi.activateStream(code, platform))}
+            />
+          )}
           <ScoreSubmit
+            key={room.id}
             room={room}
             userId={userId}
             opponentName={opponentName}
-            submitLabel="Confirm score"
             pending={action.isPending}
-            onSubmit={(p1, p2) => run(() => matchRoomApi.confirmScore(code, p1, p2))}
+            onSubmit={(p1, p2) => run(() => phase === "in_play"
+              ? matchRoomApi.end(code, p1, p2)
+              : matchRoomApi.confirmScore(code, p1, p2))}
           />
+          {phase === "in_play" && (
+            <MobileButton
+              tone="secondary"
+              className="border-play-danger/20 text-play-danger"
+              onClick={() => run(() => matchRoomApi.reportDisconnect(code))}
+              disabled={action.isPending || !!room.disconnectReportedAt}
+            >
+              <AlertTriangle className="mr-2 size-4" />
+              {room.disconnectReportedAt ? "Disconnect reported" : "Report a disconnect"}
+            </MobileButton>
+          )}
         </ActionCard>
       );
     case "awaiting_opponent_confirm":
       return (
         <ActionCard icon={Clock} title={`Waiting for ${opponentName}`}>
-          <p className="text-sm text-muted-foreground font-medium">
-            If they don’t confirm in time, the stream recording decides.
-          </p>
+          <ScoreReportStatus sealed />
         </ActionCard>
       );
     case "under_review":
       return (
         <ActionCard icon={ShieldCheck} title="Result under review">
-          <p className="text-sm text-muted-foreground font-medium">
-            The scores didn’t match. We’re checking the stream. Points land once it’s verified.
-          </p>
+          <ScoreReportStatus sealed={false} />
         </ActionCard>
       );
     case "finished":
@@ -242,7 +201,8 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
       return 2000;
     },
   });
-  const gateNeeded = !!room.data && !room.data.matchStartedAt && room.data.status !== "EXPIRED";
+  const phase = room.data && user ? roomPhase(room.data, null, user.id) : null;
+  const gateNeeded = phase === "prematch" || phase === "in_play";
   const gate = useQuery({
     queryKey: ["gate", roomCode],
     queryFn: () => matchRoomApi.streamGate(roomCode),
@@ -250,7 +210,6 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
     refetchInterval: gateNeeded ? ROOM_POLL_MS : false,
   });
 
-  const phase = room.data && user ? roomPhase(room.data, gate.data ?? null, user.id) : null;
   const opponentName =
     room.data && user
       ? fcMobilePlayerName(room.data.match.player1Id === user.id ? room.data.match.player2 : room.data.match.player1)
@@ -280,8 +239,8 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
   return (
     <div className="pb-16 text-play-ink">
       <MatchBoard room={r} userId={user.id} phase={phase} />
-      <motion.div key={phase} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-        <PhasePanel phase={phase} room={r} gate={gate.data ?? null} userId={user.id} />
+      <motion.div key={phase === "confirm_score" ? "in_play" : phase} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+        <PhasePanel phase={phase} room={r} gate={gate.data ?? null} gateFailed={gate.isError} userId={user.id} />
       </motion.div>
       {canCancelUnstarted(phase) && (
         <div className="mt-4">

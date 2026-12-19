@@ -19,7 +19,7 @@ function HowToPlay({ pricing }: { pricing?: FcMobilePricing }) {
     },
     {
       icon: Shuffle, title: "Find an opponent", color: "bg-play-blue",
-      body: "Tap Find Match, share the FC Mobile match code in chat and play Head to Head. Android and iOS players can play each other.",
+      body: "Tap Find Match. Once paired, either player can host Head to Head and share a private code or EA link in the room. One player must go live on Twitch or YouTube before kickoff. Android and iOS players can play each other.",
     },
     {
       icon: Trophy, title: "Earn points and win prizes", color: "bg-play-gold",

@@ -84,7 +84,7 @@ const gate = (p1Activated: boolean, p2Activated: boolean, streamStable: boolean)
 });
 
 describe("nextPlayStep", () => {
-  it("asks for phone, then IGN, then today's pass, and skips streaming", () => {
+  it("asks for phone, then IGN, then today's pass without requiring a stream to queue", () => {
     expect(nextPlayStep(status({ phone: null, profile: null, streamLinked: false, hasDayPass: false }))).toBe("phone");
     expect(nextPlayStep(status({ phone: null, hasDayPass: false }))).toBe("phone");
     expect(nextPlayStep(status({ profile: null, streamLinked: false, hasDayPass: false }))).toBe("profile");
@@ -162,6 +162,14 @@ describe("roomPhase", () => {
     expect(roomPhase(room({ ...ended, scoreAgreementStatus: "DISPUTED" }), null, "p1")).toBe("under_review");
   });
 
+  it("accepts the second sealed report while proof is pending and holds agreement for review", () => {
+    const ended = room({ ...joined, matchStartedAt: "t", matchEndedAt: "t", player1ScoreConfirmedAt: "t", scoreAgreementStatus: "PENDING" });
+    ended.match = { ...ended.match, status: "PENDING_PROOF" };
+    expect(roomPhase(ended, null, "p1")).toBe("awaiting_opponent_confirm");
+    expect(roomPhase(ended, null, "p2")).toBe("confirm_score");
+    expect(roomPhase({ ...ended, scoreAgreementStatus: "AGREED" }, null, "p2")).toBe("under_review");
+  });
+
   it("shows cancelled when the opponent ends an unstarted match", () => {
     expect(
       roomPhase(
@@ -203,10 +211,12 @@ describe("prematch helpers", () => {
     ).toBe(true);
   });
 
-  it("treats skip or a single activated stream as enough", () => {
-    expect(streamStepComplete(gate(false, false, false), true)).toBe(true);
-    expect(streamStepComplete(gate(true, false, false), false)).toBe(true);
-    expect(streamStepComplete(gate(false, false, false), false)).toBe(false);
+  it("requires a live stream, not activation, and never waits for stability", () => {
+    expect(streamStepComplete(null)).toBe(false);
+    expect(streamStepComplete(gate(false, false, false))).toBe(false);
+    expect(streamStepComplete(gate(true, true, false))).toBe(false);
+    expect(streamStepComplete({ ...gate(true, false, true), streamStable: false })).toBe(true);
+    expect(streamStepComplete({ ...gate(true, false, true), atLeastOneLive: false })).toBe(false);
   });
 
   it("unlocks kickoff only when every prematch step is done", () => {

@@ -1,42 +1,34 @@
-import type { MatchRoom, MatchRoomChatMessage } from "@/lib/api/types";
-
-const prefix = "FC Mobile match code: ";
-export const shareCode = (code: string) => `${prefix}${code.trim()}`;
-export const confirmLobby = (code: string) => `I’m in the FC Mobile lobby: ${code}`;
+import type { MobileLobby } from "@/lib/api/types";
 
 export function validMatchCode(value: string, roomCode: string, verification?: string | null) {
   const code = value.trim();
-  return /^[a-z0-9-]{1,64}$/i.test(code) && /[a-z0-9]/i.test(code)
-    && ![roomCode, verification].some(other => other?.toLowerCase() === code.toLowerCase());
+  return code.length > 0 && code.length <= 128 && !/[\p{Cc}\p{Cf}]|:\/\/|^www\./iu.test(code)
+    && ![roomCode, verification].some(other => other?.toUpperCase() === code.normalize("NFKC").toUpperCase());
 }
 
-type LobbyRoom = Pick<MatchRoom, "id" | "roomCode" | "verificationCode"> & {
-  match: Pick<MatchRoom["match"], "id" | "player1Id" | "player2Id">;
-};
-type LobbyMessage = Pick<MatchRoomChatMessage, "id" | "senderId" | "isAdmin" | "matchId" | "matchRoomId" | "text">;
-
-/** Chat is ordered oldest first. A new invitation supersedes both players' previous confirmations. */
-export function fcLobby(room: LobbyRoom, userId: string, messages: LobbyMessage[]) {
-  const players = [room.match.player1Id, room.match.player2Id];
-  let invite: { id: string; code: string; senderId: string } | null = null;
-  const confirmed = new Set<string>();
-  for (const message of messages) {
-    const { senderId, text } = message;
-    if (!text || message.isAdmin || !players.includes(senderId) || message.matchId !== room.match.id
-      || message.matchRoomId !== room.id) continue;
-    if (text.startsWith(prefix)) {
-      const code = text.slice(prefix.length).trim();
-      if (!validMatchCode(code, room.roomCode, room.verificationCode)) continue;
-      invite = { id: message.id, code, senderId };
-      confirmed.clear();
-    } else if (invite && text === confirmLobby(invite.code)) {
-      confirmed.add(senderId);
-    }
+/** Validate without reserializing EA's original invite or dropping its query string. */
+export function validMatchUrl(value: string) {
+  if (!/^https:\/\/s\.fcm\.ea\.com\//i.test(value) || /[\s\\\p{Cc}]/u.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.href.length <= 2048 && !!decodeURIComponent(url.pathname).replaceAll("/", "").trim();
+  } catch {
+    return false;
   }
+}
+
+export function fcLobby(state: MobileLobby, userId: string, isP1: boolean, roomCode: string, verification?: string | null) {
+  const code = state.code && validMatchCode(state.code, roomCode, verification) ? state.code : null;
+  const url = state.url && validMatchUrl(state.url) ? state.url : null;
   return {
-    invite,
-    mine: confirmed.has(userId),
-    opponent: players.some(id => id !== userId && confirmed.has(id)),
-    ready: confirmed.size === 2,
+    code, url,
+    claimed: !!state.hostId,
+    takeoverInSeconds: state.takeoverInSeconds ?? null,
+    expiresAt: state.expiresAt,
+    host: state.hostId === userId,
+    mine: isP1 ? state.confirmedPlayer1 : state.confirmedPlayer2,
+    opponent: isP1 ? state.confirmedPlayer2 : state.confirmedPlayer1,
+    ready: !!state.hostId && !!(code || url) && state.confirmedPlayer1 && state.confirmedPlayer2,
+    revision: state.revision,
   };
 }

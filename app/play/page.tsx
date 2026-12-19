@@ -5,13 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Loader2, Phone, Swords, Ticket, UserRound } from "lucide-react";
+import { Loader2, Phone, Swords, Ticket, UserRound } from "lucide-react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { DayPassSubscribeDialog } from "@/components/play/DayPassSubscribeDialog";
 import { PhoneOnboardingDialog } from "@/components/play/PhoneOnboardingDialog";
 import { OAuthReturnToast } from "@/components/play/OAuthReturnToast";
 import { PlayDashboard } from "@/components/play/PlayDashboard";
-import { StreamLinkButtons } from "@/components/play/StreamLinkButtons";
 import { Button, MobileButton } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
@@ -132,6 +131,14 @@ function DashboardSkeleton() {
 
 function PlayScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const retryRoom = useMutation({
+    mutationFn: fcMobileApi.retryRoom,
+    onSuccess: async (state) => {
+      await queryClient.cancelQueries({ queryKey: QUEUE_KEY });
+      queryClient.setQueryData(QUEUE_KEY, state);
+    },
+  });
   const status = useQuery({
     queryKey: STATUS_KEY,
     queryFn: fcMobileApi.status,
@@ -162,7 +169,18 @@ function PlayScreen() {
         </h1>
         {matched.roomCode ? (
           <MobileButton asChild><Link href={`/match/${matched.roomCode}`}>Enter the room</Link></MobileButton>
-        ) : <p className="text-sm">Preparing the match room…</p>}
+        ) : (
+          <div className="space-y-4">
+            {retryRoom.isError || queue.isError ? (
+              <p role="alert" className="text-sm">Couldn’t open the room. Try again in a moment.</p>
+            ) : (
+              <p role="status" className="text-sm">We’re waiting for your room. Retrying keeps the same opponent.</p>
+            )}
+            <MobileButton disabled={retryRoom.isPending} onClick={() => retryRoom.mutate()}>
+              {retryRoom.isPending ? <><Loader2 className="motion-safe:animate-spin" /> Opening room…</> : "Retry opening room"}
+            </MobileButton>
+          </div>
+        )}
       </motion.section>
     );
   }
@@ -181,13 +199,10 @@ function PlayScreen() {
           <QueuePanel queue={queue.data} loading={queue.isLoading} />
         ) : <SetupAction key={step} status={status.data} />}
       </PlayDashboard>
-      {!status.data.streamLinked && (step === "pass" || step === "ready") && (
-        <details className="group mt-4 text-sm text-play-ink">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold">
-            Connect streaming (optional) <ChevronDown className="size-4 group-open:rotate-180" />
-          </summary>
-          <StreamLinkButtons returnPath="/play" />
-        </details>
+      {(step === "pass" || step === "ready") && (
+        <p className="mt-4 text-sm text-play-muted">
+          After pairing, one player must go live on Twitch or YouTube before kickoff. Set it up in the room. The match is recorded for AI score verification.
+        </p>
       )}
     </>
   );

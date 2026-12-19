@@ -1,6 +1,6 @@
 import type { FcMobileStatus, MatchRoom, StreamGate } from "@/lib/api/types";
 
-/** What the Play screen must ask for next, in order. Streaming is optional. */
+/** Streaming is checked in the match room, never before pairing. */
 export type PlayStep = "phone" | "profile" | "pass" | "ready";
 
 export function nextPlayStep(status: FcMobileStatus): PlayStep {
@@ -75,8 +75,8 @@ export function roomPhase(room: MatchRoom, _gate: StreamGate | null, userId: str
     return "finished";
   }
   if (room.matchEndedAt) {
-    if (room.scoreAgreementStatus === "AGREED") return "finished";
-    if (room.scoreAgreementStatus === "DISPUTED" || room.match.status === "PENDING_PROOF") return "under_review";
+    if (room.scoreAgreementStatus === "AGREED" || room.scoreAgreementStatus === "DISPUTED") return "under_review";
+    if (room.scoreAgreementStatus !== "PENDING" && room.match.status === "PENDING_PROOF") return "under_review";
     return myConfirmAt ? "awaiting_opponent_confirm" : "confirm_score";
   }
   if (room.matchStartedAt) return "in_play";
@@ -109,9 +109,9 @@ export function presentationComplete(room: MatchRoom): boolean {
   );
 }
 
-/** Streaming is optional; if anyone activates, that one stream is enough. */
-export function streamStepComplete(gate: StreamGate | null, skipped: boolean): boolean {
-  return skipped || !!gate?.atLeastOneActivated;
+/** Activation alone is insufficient; mobile has no additional stability delay. */
+export function streamStepComplete(gate: StreamGate | null): boolean {
+  return gate?.atLeastOneLive === true;
 }
 
 export function canKickoffPrematch(opts: {

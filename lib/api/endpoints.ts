@@ -7,6 +7,8 @@ import type {
   MatchRoom,
   MatchRoomChatList,
   MatchRoomChatMessage,
+  MobileLobby,
+  MobileLobbyAction,
   MobilePlatform,
   QueueState,
   RecentMatch,
@@ -102,6 +104,7 @@ export const fcMobileApi = {
       { method: "POST" },
     ),
   joinQueue: () => api<QueueState>("/fc-mobile/queue", { method: "POST" }),
+  retryRoom: () => api<QueueState>("/fc-mobile/queue/retry-room", { method: "POST" }),
   pollQueue: () => api<QueueState>("/fc-mobile/queue"),
   cancelQueue: () => api<QueueState>("/fc-mobile/queue", { method: "DELETE" }),
   heartbeat: () => api<{ playersOnline: number }>("/fc-mobile/presence", { method: "POST" }),
@@ -123,9 +126,13 @@ export const matchRoomApi = {
   streamGate: (roomCode: string) => api<StreamGate>(`/match-rooms/${roomCode}/stream-gate`),
   activateStream: (roomCode: string, platform: StreamPlatform) =>
     api<unknown>(`/match-rooms/${roomCode}/stream-activation`, { method: "POST", body: { platform } }),
-  setPresentation: (roomCode: string, body: { side?: "HOME" | "AWAY"; kitColor?: string }) =>
+  mobileLobby: (roomCode: string) => api<MobileLobby>(`/match-rooms/${encodeURIComponent(roomCode)}/mobile-lobby`),
+  updateMobileLobby: (roomCode: string, body: MobileLobbyAction) =>
+    api<MobileLobby>(`/match-rooms/${encodeURIComponent(roomCode)}/mobile-lobby`, { method: "POST", body }),
+  setPresentation: (roomCode: string, body: { mobileLobbyRevision: number; side?: "HOME" | "AWAY"; kitColor?: string }) =>
     api<unknown>(`/match-rooms/${roomCode}/stream-presentation`, { method: "PATCH", body }),
-  start: (roomCode: string) => api<unknown>(`/match-rooms/${roomCode}/start`, { method: "POST" }),
+  start: (roomCode: string, mobileLobbyRevision: number) =>
+    api<unknown>(`/match-rooms/${roomCode}/start`, { method: "POST", body: { mobileLobbyRevision } }),
   cancel: (roomCode: string) => api<{ cancelled: boolean }>(`/match-rooms/${roomCode}/cancel`, { method: "POST" }),
   end: (roomCode: string, player1Score: number, player2Score: number) =>
     api<unknown>("/match-rooms/end", { method: "POST", body: { roomCode, player1Score, player2Score } }),

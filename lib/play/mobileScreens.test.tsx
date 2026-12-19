@@ -73,6 +73,13 @@ const room: MatchRoom = {
 };
 
 describe("Match room", () => {
+  it("withholds the scoreboard while a result awaits review", () => {
+    const ended = { ...room, matchEndedAt: "2026-12-01T11:12:00Z" };
+    const html = render(<MatchBoard room={ended} userId="b" phase="under_review" />);
+    expect(html).toContain(">FT<");
+    expect(html).not.toContain("3 – 1");
+  });
+
   it("shows VS before kickoff and the final score from player two’s perspective", () => {
     const waiting = { ...room, matchStartedAt: null, match: { ...room.match, result: null } };
     expect(render(<MatchBoard room={waiting} userId="b" phase="prematch" />)).toContain("VS");
@@ -141,5 +148,7 @@ describe("Wallet and welcome", () => {
     expect(html).toContain("Top 2");
     expect(html).toContain("₦50k");
     expect(html).toContain("at least 12 days");
+    expect(html).toContain("One player must go live");
+    expect(html).toContain("recorded for AI score verification");
   });
 });

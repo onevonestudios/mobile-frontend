@@ -99,6 +99,24 @@ export type FcMobilePricing = {
 
 export type StreamPlatform = "TWITCH" | "YOUTUBE";
 
+export type MobileLobby = {
+  takeoverInSeconds?: number | null;
+  revision: number;
+  hostId: string | null;
+  code: string | null;
+  url: string | null;
+  confirmedPlayer1: boolean;
+  confirmedPlayer2: boolean;
+  expiresAt: string | null;
+};
+
+export type MobileLobbyAction = {
+  action: "claim" | "takeover" | "share" | "confirm" | "release";
+  revision: number;
+  code?: string;
+  url?: string;
+};
+
 export type MatchRoomSide = "HOME" | "AWAY";
 
 export type MatchRoomPlayer = {

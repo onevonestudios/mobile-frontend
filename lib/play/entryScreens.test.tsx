@@ -129,9 +129,10 @@ describe("Profile cards", () => {
     expect(selected).toContain("iOS");
   });
 
-  it("describes streaming as optional and only offers connections when unlinked", () => {
+  it("explains the shared kickoff requirement without requiring a connection on profile", () => {
     const html = render(<StreamingCard linked={false} />);
-    expect(html).toContain("Streaming is optional");
+    expect(html).toContain("One player must go live before kickoff");
+    expect(html).toContain("or in the match room");
     expect(html).toContain("Link Twitch");
     expect(html).toContain("Link YouTube");
     const linked = render(<StreamingCard linked />);

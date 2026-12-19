@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Gamepad2, Loader2, Swords, Tv } from "lucide-react";
 import { MatchCodeStep } from "./MatchCodeStep";
-import { appendChatMessage } from "@/lib/match/chat";
 import { fcLobby } from "@/lib/match/fcLobby";
-import { roomChatQuery } from "@/lib/match/roomChatQuery";
+import { STATUS_KEY } from "@/lib/play/queryKeys";
 import { GametagDialog } from "@/components/match/GametagDialog";
-import { TwitchIcon, YoutubeIcon } from "@/components/play/StreamLinkButtons";
+import { OAuthReturnToast } from "@/components/play/OAuthReturnToast";
+import { StreamLinkButtons } from "@/components/play/StreamLinkButtons";
 import { Button, MobileButton } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { fcMobileApi, matchRoomApi } from "@/lib/api/endpoints";
-import type { MatchRoom, StreamGate, StreamPlatform } from "@/lib/api/types";
+import type { MatchRoom, MobileLobbyAction, StreamGate, StreamPlatform } from "@/lib/api/types";
 import { KIT_COLOR_PRESETS } from "@/lib/match/kit-color-presets";
 import {
   canKickoffPrematch,
@@ -23,7 +23,20 @@ import {
 } from "@/lib/play/playSteps";
 import { cn } from "@/lib/utils";
 
-const STATUS_KEY = ["fc-mobile", "status"] as const;
+export function StreamStatus({ gate, isP1, opponentName }: { gate: StreamGate | null; isP1: boolean; opponentName: string }) {
+  if (!gate) return <p role="status">Can’t verify live status yet. Retry the stream check.</p>;
+  const mine = isP1 ? gate.player1 : gate.player2;
+  const theirs = isP1 ? gate.player2 : gate.player1;
+  const describe = (player: StreamGate["player1"]) =>
+    player.isLive ? `Live on ${player.platform}` : player.activated ? `${player.platform} activated, not live` : "Not activated";
+  return (
+    <div role="status" className="space-y-1 [overflow-wrap:anywhere]">
+      <p>You · {describe(mine)}</p>
+      <p>{opponentName} · {describe(theirs)}</p>
+      {!gate.atLeastOneLive && gate.atLeastOneActivated && <p>No live stream detected. Check your broadcast or try the other player’s stream.</p>}
+    </div>
+  );
+}
 
 function StepHeader({
   num,
@@ -84,33 +97,45 @@ export function PrematchChecklist({
   const theirKit = isP1 ? room.player2KitColor : room.player1KitColor;
 
   const [gametagConfirmed, setGametagConfirmed] = useState(false);
-  const chat = roomChatQuery(code, userId);
-  const history = useQuery(chat);
-  const lobby = fcLobby(room, userId, history.data?.messages ?? []);
-  const send = useMutation({
-    mutationFn: (text: string) => matchRoomApi.sendChat(code, text),
-    onSuccess: message => {
-      queryClient.setQueryData(chat.queryKey, previous => appendChatMessage(previous, message, userId));
-    },
-    onError: () => toast.error("Couldn’t send to match chat. Please try again."),
+  const lobbyKey = ["mobile-lobby", code, userId] as const;
+  const snapshot = useQuery({
+    queryKey: lobbyKey,
+    queryFn: () => matchRoomApi.mobileLobby(code),
+    refetchInterval: 2500,
+    refetchOnWindowFocus: "always",
+    retry: false,
+    gcTime: 0,
   });
-  const [streamSkipped, setStreamSkipped] = useState(false);
+  const lobby = snapshot.isSuccess ? fcLobby(snapshot.data, userId, isP1, code, verification) : null;
+  const send = useMutation({
+    mutationFn: (body: MobileLobbyAction) => matchRoomApi.updateMobileLobby(code, body),
+    onSuccess: async state => {
+      await queryClient.cancelQueries({ queryKey: lobbyKey });
+      queryClient.setQueryData(lobbyKey, state);
+    },
+    onError: (err: Error) => toast.error(err.message),
+    onSettled: () => {
+      void snapshot.refetch();
+      void queryClient.invalidateQueries({ queryKey: ["room", code] });
+    },
+  });
   const [gametagOpen, setGametagOpen] = useState(true);
 
-  const streamReady = streamStepComplete(gate, streamSkipped);
-  const presentationReady = lobby.ready && presentationComplete(room);
+  const streamReady = streamStepComplete(gate);
+  const lobbyReady = !!lobby?.ready;
+  const presentationReady = lobbyReady && presentationComplete(room);
   const canStart = canKickoffPrematch({
     gametagConfirmed,
-    lobbyReady: lobby.ready,
+    lobbyReady,
     streamReady,
     presentationReady,
   });
 
-  const steps = [gametagConfirmed, lobby.ready, streamReady, presentationReady];
+  const steps = [gametagConfirmed, lobbyReady, streamReady, presentationReady];
   const completedCount = steps.filter(Boolean).length;
   const nextStep = steps.indexOf(false) + 1;
   const [manualStep, setManualStep] = useState<{ step: number; progress: string } | null>(null);
-  const progress = `${steps.join(",")}:${lobby.invite?.id ?? ""}`;
+  const progress = `${steps.join(",")}:${lobby?.revision ?? ""}`;
   const openStep = manualStep?.progress === progress ? manualStep.step : nextStep;
   const setOpenStep = (step: number) => setManualStep({ step: openStep === step ? 0 : step, progress });
 
@@ -121,7 +146,10 @@ export function PrematchChecklist({
 
   const action = useMutation({
     mutationFn: (fn: () => Promise<unknown>) => fn(),
-    onSuccess: refreshRoom,
+    onSettled: () => {
+      refreshRoom();
+      void snapshot.refetch();
+    },
     onError: (err: Error) => toast.error(err.message),
   });
 
@@ -136,6 +164,7 @@ export function PrematchChecklist({
 
   return (
     <div className="overflow-hidden rounded-play bg-white">
+      <Suspense fallback={null}><OAuthReturnToast /></Suspense>
       <div className="bg-play-lilac p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold tracking-tight">Before kickoff</h2>
@@ -144,6 +173,12 @@ export function PrematchChecklist({
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/70">
           <motion.div className="h-full origin-left rounded-full bg-play-stat" initial={false} animate={{ scaleX: completedCount / 4 }} />
         </div>
+        <p className="mt-3 text-xs">One player must stream live. The match is recorded for AI score verification. Keep private invites off stream.</p>
+        {streamReady && gate && (
+          <p className="mt-2 flex items-center gap-2 break-all text-sm font-semibold"><Tv className="size-4 shrink-0" />
+            Live: {[gate.player1.isLive && fcMobilePlayerName(room.match.player1), gate.player2.isLive && fcMobilePlayerName(room.match.player2)].filter(Boolean).join(", ") || "Stream verified"}
+          </p>
+        )}
       </div>
 
       <div className="divide-y divide-border/50">
@@ -172,65 +207,60 @@ export function PrematchChecklist({
         </div>
 
         <div>
-          <StepHeader num={2} title="FC Mobile match code" complete={lobby.ready} open={openStep === 2} onClick={() => setOpenStep(2)} />
+          <StepHeader num={2} title="FC Mobile lobby" complete={lobbyReady} open={openStep === 2} onClick={() => setOpenStep(2)} />
           {openStep === 2 && (
-            history.isPending ? <p role="status" className="px-4 pb-4">Checking match chat…</p>
-              : history.isError && !history.data ? (
+            snapshot.isPending ? <p role="status" className="px-4 pb-4">Checking lobby…</p>
+              : !lobby ? (
                 <div className="space-y-2 px-4 pb-4">
-                  <p role="alert">Couldn’t load match chat.</p>
-                  <MobileButton type="button" tone="secondary" onClick={() => void history.refetch()}>Retry</MobileButton>
+                  <p role="alert">Couldn’t load the lobby.</p>
+                  <MobileButton type="button" tone="secondary" onClick={() => void snapshot.refetch()}>Retry</MobileButton>
                 </div>
               ) : (
-                <MatchCodeStep key={lobby.invite?.id ?? code} lobby={lobby} userId={userId}
-                  roomCode={code} verification={verification} pending={send.isPending} send={send.mutate}
-                  copy={value => void copy(value, "Match code copied")} />
+                <MatchCodeStep key={lobby.revision} lobby={lobby}
+                  roomCode={code} verification={verification} pending={send.isPending || action.isPending} send={send.mutate}
+                  copy={copy} />
               )
           )}
         </div>
 
         <div>
-          <StepHeader num={3} title="Stream (optional)" complete={streamReady} open={openStep === 3} onClick={() => setOpenStep(3)} />
+          <StepHeader num={3} title="Verify a live stream" complete={streamReady} open={openStep === 3} onClick={() => setOpenStep(3)} />
           {openStep === 3 && (
             <div className="px-4 pb-5 space-y-3">
-              <p className="text-sm text-muted-foreground">
-                One live stream is enough. You can skip this and kick off without streaming.
-              </p>
+              <div className="rounded-2xl bg-play-field p-3 text-sm">
+                <StreamStatus gate={gate} isP1={isP1} opponentName={opponentName} />
+                <button type="button" className="min-h-11 font-semibold text-play-link underline" onClick={refreshRoom}>Retry stream check</button>
+              </div>
+              <p className="text-sm text-play-muted">Either or both players can stream. Link your account here if needed.</p>
+              <StreamLinkButtons returnPath={`/match/${encodeURIComponent(code)}`} />
+              <p className="text-sm text-play-muted">Go live on your linked channel, then activate it below. Use only the stream title code, never the private lobby invite.</p>
               {verification && (
                 <button type="button" onClick={() => void copy(verification, "Code copied")} className="w-full rounded-2xl border border-primary/20 bg-primary/5 px-4 py-4 text-center">
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Stream title code</p>
                   <p className="text-2xl font-black font-mono tracking-[0.18em]">{verification}</p>
                 </button>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
                 {(["TWITCH", "YOUTUBE"] as StreamPlatform[]).map((p) => (
-                  <Button
+                  <MobileButton
                     key={p}
-                    variant="outline"
-                    className="h-12 rounded-2xl text-xs font-bold uppercase tracking-widest"
+                    type="button"
+                    tone="secondary"
                     disabled={action.isPending}
+                    aria-busy={action.isPending}
                     onClick={() => action.mutate(() => matchRoomApi.activateStream(code, p))}
                   >
-                    {p === "TWITCH" ? <TwitchIcon className="mr-2 size-4 text-[#9146FF]" /> : <YoutubeIcon className="mr-2 size-4 text-[#FF0000]" />}
-                    {p === "TWITCH" ? "Twitch" : "YouTube"}
-                  </Button>
+                    Activate {p === "TWITCH" ? "Twitch" : "YouTube"}
+                  </MobileButton>
                 ))}
               </div>
-              {gate?.atLeastOneActivated ? (
-                <p className="flex items-center gap-2 text-sm font-bold text-emerald-600">
-                  <Tv className="size-4" /> One stream is active — you can continue.
-                </p>
-              ) : (
-                <Button type="button" variant="outline" className="w-full h-12 rounded-2xl font-bold" onClick={() => setStreamSkipped(true)}>
-                  Skip streaming
-                </Button>
-              )}
             </div>
           )}
         </div>
 
         <div>
-          <StepHeader num={4} title="Team, side and jersey" complete={presentationReady} disabled={!lobby.ready} open={openStep === 4} onClick={() => setOpenStep(4)} />
-          {lobby.ready && openStep === 4 && (
+          <StepHeader num={4} title="Team, side and jersey" complete={presentationReady} disabled={!lobbyReady} open={openStep === 4} onClick={() => setOpenStep(4)} />
+          {lobby?.ready && openStep === 4 && (
             <div className="px-4 pb-5 space-y-4">
               <p className="text-sm text-play-muted">Choose your team and jersey in FC Mobile. Match your side and jersey colour here. Home is on the left.</p>
               <div className="grid grid-cols-2 gap-2">
@@ -239,7 +269,7 @@ export function PrematchChecklist({
                   variant={mySide === "HOME" ? "default" : "outline"}
                   className="h-12 rounded-2xl font-bold"
                   disabled={action.isPending || theirSide === "HOME"}
-                  onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { side: "HOME" }))}
+                  onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { side: "HOME", mobileLobbyRevision: lobby.revision }))}
                 >
                   Home (left)
                 </Button>
@@ -248,7 +278,7 @@ export function PrematchChecklist({
                   variant={mySide === "AWAY" ? "default" : "outline"}
                   className="h-12 rounded-2xl font-bold"
                   disabled={action.isPending || theirSide === "AWAY"}
-                  onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { side: "AWAY" }))}
+                  onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { side: "AWAY", mobileLobbyRevision: lobby.revision }))}
                 >
                   Away (right)
                 </Button>
@@ -274,7 +304,7 @@ export function PrematchChecklist({
                       aria-label={preset.label}
                       aria-pressed={myKit?.toUpperCase() === preset.hex}
                       disabled={action.isPending}
-                      onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { kitColor: preset.hex }))}
+                      onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { kitColor: preset.hex, mobileLobbyRevision: lobby.revision }))}
                     />
                   ))}
                 </div>
@@ -288,19 +318,20 @@ export function PrematchChecklist({
         <MobileButton
           type="button"
           disabled={!canStart || action.isPending || send.isPending}
-          onClick={() => action.mutate(() => matchRoomApi.start(code))}
+          aria-busy={action.isPending}
+          onClick={() => lobby && action.mutate(() => matchRoomApi.start(code, lobby.revision))}
         >
           {action.isPending ? <Loader2 className="motion-safe:animate-spin" /> : <Swords />}
           {canStart ? "Kick off" : "Complete steps to kick off"}
         </MobileButton>
         {!gametagConfirmed && <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Confirm your IGN.</p>}
-        {gametagConfirmed && !lobby.ready && (
+        {gametagConfirmed && !lobbyReady && (
           <p className="mt-2 text-center text-xs text-play-muted">Both players must confirm the same FC Mobile lobby.</p>
         )}
-        {gametagConfirmed && lobby.ready && !streamReady && (
-          <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Skip streaming or activate one stream.</p>
+        {gametagConfirmed && lobbyReady && !streamReady && (
+          <p className="mt-2 text-center text-xs text-play-muted">Waiting for one verified live stream.</p>
         )}
-        {gametagConfirmed && lobby.ready && streamReady && !presentationReady && (
+        {gametagConfirmed && lobbyReady && streamReady && !presentationReady && (
           <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Both players must set home/away and jersey colour.</p>
         )}
       </div>

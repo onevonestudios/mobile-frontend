@@ -86,7 +86,7 @@ export function StreamingCard({ linked }: { linked: boolean }) {
     <section className="space-y-3 rounded-play bg-white p-5">
       <div>
         <h2 className="text-lg font-bold tracking-tight">Streaming</h2>
-        <p className="mt-1 text-[13px] text-play-muted">Streaming is optional. You can play without going live.</p>
+        <p className="mt-1 text-[13px] text-play-muted">One player must go live before kickoff. You can link an account now or in the match room.</p>
       </div>
       {linked ? (
         <p className="flex items-center gap-2 rounded-2xl bg-play-lilac p-3 text-sm font-medium">

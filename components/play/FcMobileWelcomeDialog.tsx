@@ -58,6 +58,7 @@ export function WelcomeGuide({ pricing }: { pricing?: FcMobilePricing }) {
           <Sun className="size-4" /> Win daily
         </h3>
         <p>Get today’s pass and tap <strong>Find Match</strong>. Play as often as you like until midnight. {facts.dailyWinners}</p>
+        <p className="mt-2">After pairing, join the same Head to Head lobby. One player must go live on Twitch or YouTube before kickoff. The match is recorded for AI score verification.</p>
         <h3 className="mb-1 mt-3 flex items-center gap-2 border-t border-black/10 pt-3 text-sm font-bold">
           <CalendarDays className="size-4" /> Win the month
         </h3>
