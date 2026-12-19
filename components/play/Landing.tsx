@@ -19,7 +19,7 @@ function HowToPlay({ pricing }: { pricing?: FcMobilePricing }) {
     },
     {
       icon: Shuffle, title: "Find an opponent", color: "bg-play-blue",
-      body: "Tap Find Match, add your rival in FC Mobile and play Head to Head. Android and iOS players can play each other.",
+      body: "Tap Find Match, share the FC Mobile match code in chat and play Head to Head. Android and iOS players can play each other.",
     },
     {
       icon: Trophy, title: "Earn points and win prizes", color: "bg-play-gold",

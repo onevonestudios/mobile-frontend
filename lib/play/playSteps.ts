@@ -116,11 +116,11 @@ export function streamStepComplete(gate: StreamGate | null, skipped: boolean): b
 
 export function canKickoffPrematch(opts: {
   gametagConfirmed: boolean;
-  opponentAdded: boolean;
+  lobbyReady: boolean;
   streamReady: boolean;
   presentationReady: boolean;
 }): boolean {
-  return opts.gametagConfirmed && opts.opponentAdded && opts.streamReady && opts.presentationReady;
+  return opts.gametagConfirmed && opts.lobbyReady && opts.streamReady && opts.presentationReady;
 }
 
 /** Empty until the player saves an FC Mobile profile — never the signup placeholder. */

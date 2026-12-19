@@ -89,7 +89,7 @@ export function GametagDialog({
         art="jersey" tone={showEditor ? "blue" : "mint"}
         title={mode === "add" ? "Add your IGN" : mode === "edit" ? "Edit your IGN" : "Confirm your IGN"}
         description={showEditor
-          ? "Enter your exact FC Mobile username so your opponent can add you before kickoff."
+          ? "Enter the name your opponent will see in the FC Mobile lobby."
           : "Check your in-game username. Only edit it if it’s changed."}
         actions={status && (showEditor ? (
           <>

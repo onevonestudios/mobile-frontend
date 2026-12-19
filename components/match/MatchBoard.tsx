@@ -38,7 +38,7 @@ export function MatchBoard({ room, userId, phase }: { room: MatchRoom; userId: s
     <section className={cn("mb-4 overflow-hidden rounded-play p-5", phase === "in_play" ? "bg-play-mint" : "bg-play-blue")}>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="font-bold tracking-tight">{phaseKicker(phase)} · FC Mobile</h1>
-        <span className="rounded-full bg-white/60 px-3 py-1 font-mono text-xs font-semibold">{room.roomCode}</span>
+        <span className="rounded-full bg-white/60 px-3 py-1 font-mono text-xs font-semibold">Room: {room.roomCode}</span>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
         <Player mine name={fcMobilePlayerName(first ? match.player1 : match.player2)} kit={first ? room.player1KitColor : room.player2KitColor} />

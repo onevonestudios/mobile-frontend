@@ -210,22 +210,11 @@ describe("prematch helpers", () => {
   });
 
   it("unlocks kickoff only when every prematch step is done", () => {
-    expect(
-      canKickoffPrematch({
-        gametagConfirmed: true,
-        opponentAdded: true,
-        streamReady: true,
-        presentationReady: true,
-      }),
-    ).toBe(true);
-    expect(
-      canKickoffPrematch({
-        gametagConfirmed: true,
-        opponentAdded: true,
-        streamReady: true,
-        presentationReady: false,
-      }),
-    ).toBe(false);
+    const ready = { gametagConfirmed: true, lobbyReady: true, streamReady: true, presentationReady: true };
+    expect(canKickoffPrematch(ready)).toBe(true);
+    for (const step of Object.keys(ready)) {
+      expect(canKickoffPrematch({ ...ready, [step]: false })).toBe(false);
+    }
   });
 
   it("explains invalid usernames using the IGN label", () => {

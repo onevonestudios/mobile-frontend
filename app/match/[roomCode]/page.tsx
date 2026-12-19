@@ -135,7 +135,7 @@ function PhasePanel({
       return (
         <ActionCard icon={Clock} title={`Waiting for ${opponentName}`}>
           <p className="text-sm text-muted-foreground font-medium">
-            Add them as a friend in FC Mobile while you wait.
+            Decide in chat who will create the Head to Head match in FC Mobile. Once you both join this room, the host can share the match code.
           </p>
           <div className="flex items-center justify-center gap-2 rounded-2xl bg-muted/40 border border-border/50 py-4 text-sm font-bold text-muted-foreground">
             <Loader2 className="size-4 animate-spin text-primary" />
@@ -144,7 +144,7 @@ function PhasePanel({
         </ActionCard>
       );
     case "prematch":
-      return <PrematchChecklist room={room} gate={gate} userId={userId} />;
+      return <PrematchChecklist key={room.id} room={room} gate={gate} userId={userId} />;
     case "in_play":
       return (
         <ActionCard icon={Radio} title="Match in progress">

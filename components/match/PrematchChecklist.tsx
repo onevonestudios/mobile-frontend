@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Copy, Gamepad2, Loader2, Swords, Tv, UserPlus } from "lucide-react";
+import { CheckCircle2, ChevronDown, Gamepad2, Loader2, Swords, Tv } from "lucide-react";
+import { MatchCodeStep } from "./MatchCodeStep";
+import { appendChatMessage } from "@/lib/match/chat";
+import { fcLobby } from "@/lib/match/fcLobby";
+import { roomChatQuery } from "@/lib/match/roomChatQuery";
 import { GametagDialog } from "@/components/match/GametagDialog";
 import { TwitchIcon, YoutubeIcon } from "@/components/play/StreamLinkButtons";
 import { Button, MobileButton } from "@/components/ui/button";
@@ -26,16 +30,18 @@ function StepHeader({
   title,
   complete,
   open,
+  disabled,
   onClick,
 }: {
   num: number;
   title: string;
   complete: boolean;
   open: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" aria-expanded={open} onClick={onClick} className="flex w-full items-center justify-between gap-3 p-4 text-left">
+    <button type="button" disabled={disabled} aria-expanded={open} onClick={onClick} className="flex w-full items-center justify-between gap-3 p-4 text-left">
       <div className="flex items-center gap-3 min-w-0">
         <div
           className={cn(
@@ -78,24 +84,33 @@ export function PrematchChecklist({
   const theirKit = isP1 ? room.player2KitColor : room.player1KitColor;
 
   const [gametagConfirmed, setGametagConfirmed] = useState(false);
-  const [opponentAdded, setOpponentAdded] = useState(false);
+  const chat = roomChatQuery(code, userId);
+  const history = useQuery(chat);
+  const lobby = fcLobby(room, userId, history.data?.messages ?? []);
+  const send = useMutation({
+    mutationFn: (text: string) => matchRoomApi.sendChat(code, text),
+    onSuccess: message => {
+      queryClient.setQueryData(chat.queryKey, previous => appendChatMessage(previous, message, userId));
+    },
+    onError: () => toast.error("Couldn’t send to match chat. Please try again."),
+  });
   const [streamSkipped, setStreamSkipped] = useState(false);
   const [gametagOpen, setGametagOpen] = useState(true);
 
   const streamReady = streamStepComplete(gate, streamSkipped);
-  const presentationReady = presentationComplete(room);
+  const presentationReady = lobby.ready && presentationComplete(room);
   const canStart = canKickoffPrematch({
     gametagConfirmed,
-    opponentAdded,
+    lobbyReady: lobby.ready,
     streamReady,
     presentationReady,
   });
 
-  const steps = [gametagConfirmed, opponentAdded, streamReady, presentationReady];
+  const steps = [gametagConfirmed, lobby.ready, streamReady, presentationReady];
   const completedCount = steps.filter(Boolean).length;
   const nextStep = steps.indexOf(false) + 1;
   const [manualStep, setManualStep] = useState<{ step: number; progress: string } | null>(null);
-  const progress = steps.join(",");
+  const progress = `${steps.join(",")}:${lobby.invite?.id ?? ""}`;
   const openStep = manualStep?.progress === progress ? manualStep.step : nextStep;
   const setOpenStep = (step: number) => setManualStep({ step: openStep === step ? 0 : step, progress });
 
@@ -137,7 +152,7 @@ export function PrematchChecklist({
           {openStep === 1 && (
             <div className="px-4 pb-5 space-y-3">
               <p className="text-sm text-muted-foreground">
-                Your opponent will search for this exact username in FC Mobile.
+                Check the name your opponent will see in the FC Mobile lobby.
               </p>
               <div className="rounded-2xl border border-border/50 bg-muted/30 p-4">
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Your IGN</p>
@@ -157,23 +172,19 @@ export function PrematchChecklist({
         </div>
 
         <div>
-          <StepHeader num={2} title="Add opponent on FC Mobile" complete={opponentAdded} open={openStep === 2} onClick={() => setOpenStep(2)} />
+          <StepHeader num={2} title="FC Mobile match code" complete={lobby.ready} open={openStep === 2} onClick={() => setOpenStep(2)} />
           {openStep === 2 && (
-            <div className="px-4 pb-5 space-y-3">
-              <p className="text-sm text-muted-foreground">Search for this IGN, add your opponent as a friend, then invite them to a live Head to Head. VS Attack does not count.</p>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Opponent’s IGN</p>
-                  <p className="text-xl font-black truncate">{opponentName}</p>
+            history.isPending ? <p role="status" className="px-4 pb-4">Checking match chat…</p>
+              : history.isError && !history.data ? (
+                <div className="space-y-2 px-4 pb-4">
+                  <p role="alert">Couldn’t load match chat.</p>
+                  <MobileButton type="button" tone="secondary" onClick={() => void history.refetch()}>Retry</MobileButton>
                 </div>
-                <Button type="button" variant="outline" className="h-11 rounded-xl font-bold shrink-0" onClick={() => void copy(opponentName, "Opponent’s IGN copied")}>
-                  <Copy className="size-4 mr-2" /> Copy
-                </Button>
-              </div>
-              <MobileButton type="button" onClick={() => setOpponentAdded(true)}>
-                <UserPlus /> I’ve added my opponent
-              </MobileButton>
-            </div>
+              ) : (
+                <MatchCodeStep key={lobby.invite?.id ?? code} lobby={lobby} userId={userId}
+                  roomCode={code} verification={verification} pending={send.isPending} send={send.mutate}
+                  copy={value => void copy(value, "Match code copied")} />
+              )
           )}
         </div>
 
@@ -218,10 +229,10 @@ export function PrematchChecklist({
         </div>
 
         <div>
-          <StepHeader num={4} title="Home / away and jersey" complete={presentationReady} open={openStep === 4} onClick={() => setOpenStep(4)} />
-          {openStep === 4 && (
+          <StepHeader num={4} title="Team, side and jersey" complete={presentationReady} disabled={!lobby.ready} open={openStep === 4} onClick={() => setOpenStep(4)} />
+          {lobby.ready && openStep === 4 && (
             <div className="px-4 pb-5 space-y-4">
-              <p className="text-sm text-muted-foreground">Pick the same side and kit you will use in FC Mobile (home is left on the scoreboard).</p>
+              <p className="text-sm text-play-muted">Choose your team and jersey in FC Mobile. Match your side and jersey colour here. Home is on the left.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   type="button"
@@ -261,6 +272,8 @@ export function PrematchChecklist({
                       )}
                       style={{ backgroundColor: preset.hex }}
                       aria-label={preset.label}
+                      aria-pressed={myKit?.toUpperCase() === preset.hex}
+                      disabled={action.isPending}
                       onClick={() => action.mutate(() => matchRoomApi.setPresentation(code, { kitColor: preset.hex }))}
                     />
                   ))}
@@ -274,20 +287,20 @@ export function PrematchChecklist({
       <div className="p-5 border-t border-border/50">
         <MobileButton
           type="button"
-          disabled={!canStart || action.isPending}
+          disabled={!canStart || action.isPending || send.isPending}
           onClick={() => action.mutate(() => matchRoomApi.start(code))}
         >
           {action.isPending ? <Loader2 className="motion-safe:animate-spin" /> : <Swords />}
           {canStart ? "Kick off" : "Complete steps to kick off"}
         </MobileButton>
         {!gametagConfirmed && <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Confirm your IGN.</p>}
-        {gametagConfirmed && !opponentAdded && (
-          <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Add {opponentName} on FC Mobile.</p>
+        {gametagConfirmed && !lobby.ready && (
+          <p className="mt-2 text-center text-xs text-play-muted">Both players must confirm the same FC Mobile lobby.</p>
         )}
-        {gametagConfirmed && opponentAdded && !streamReady && (
+        {gametagConfirmed && lobby.ready && !streamReady && (
           <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Skip streaming or activate one stream.</p>
         )}
-        {gametagConfirmed && opponentAdded && streamReady && !presentationReady && (
+        {gametagConfirmed && lobby.ready && streamReady && !presentationReady && (
           <p className="mt-2 text-center text-[11px] font-bold text-amber-600">Both players must set home/away and jersey colour.</p>
         )}
       </div>

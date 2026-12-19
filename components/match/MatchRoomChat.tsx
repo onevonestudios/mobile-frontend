@@ -16,9 +16,9 @@ import {
   MATCH_CHAT_POLL_MS,
   appendChatMessage,
   formatChatTime,
-  mergeMessages,
   validateChatImage,
 } from "@/lib/match/chat";
+import { roomChatQuery } from "@/lib/match/roomChatQuery";
 import { useMatchRoomSocket } from "@/lib/match/useMatchRoomSocket";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,8 @@ export function MatchRoomChat({ roomCode, currentUserId }: { roomCode: string; c
   const { socket, connected } = useMatchRoomSocket(roomCode);
   const reduced = useReducedMotion();
   const queryClient = useQueryClient();
-  const chatKey = useMemo(() => ["match-chat", roomCode, currentUserId] as const, [roomCode, currentUserId]);
+  const chat = useMemo(() => roomChatQuery(roomCode, currentUserId), [roomCode, currentUserId]);
+  const chatKey = chat.queryKey;
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string } | null>(null);
@@ -35,12 +36,7 @@ export function MatchRoomChat({ roomCode, currentUserId }: { roomCode: string; c
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const history = useQuery({
-    queryKey: chatKey,
-    queryFn: async () => {
-      const page = await matchRoomApi.listChat(roomCode);
-      const previous = queryClient.getQueryData<MatchRoomChatList>(chatKey);
-      return { ...page, messages: mergeMessages(previous?.messages ?? [], page.messages) };
-    },
+    ...chat,
     refetchInterval: MATCH_CHAT_POLL_MS,
   });
   const messages = history.data?.messages ?? [];
