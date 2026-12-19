@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   description:
     "Play ranked FC Mobile 1v1 every day. Top players win cash daily, and the best of the month win the grand prize.",
   metadataBase: new URL("https://mobile.onevonestudios.com"),
+  icons: {
+    icon: [{ url: "/onevone-icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
