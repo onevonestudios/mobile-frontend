@@ -1,4 +1,17 @@
-import type { FcMobileStatus, MatchRoom, StreamGate } from "@/lib/api/types";
+import type { FcMobileStatus, MatchRoom, QueueState, RoomResume, StreamGate } from "@/lib/api/types";
+
+export function playDestination(queue?: QueueState, resume?: RoomResume) {
+  const pending = resume?.status === "PENDING" ? resume.roomCode : null;
+  const matched = queue?.state === "MATCHED" && (!pending || queue.roomCode !== pending) ? queue : null;
+  const active = matched?.roomCode ?? (resume?.status === "ACTIVE" ? resume.roomCode : null);
+  return { active, pending, matched };
+}
+
+export function shouldAutoJoin(room: MatchRoom, userId: string, visible: boolean) {
+  return visible && !!room.mobileMatchdayV2 &&
+    (room.match.player1Id === userId || room.match.player2Id === userId) &&
+    roomPhase(room, null, userId) === "join";
+}
 
 /** Streaming is checked in the match room, never before pairing. */
 export type PlayStep = "phone" | "profile" | "pass" | "ready";

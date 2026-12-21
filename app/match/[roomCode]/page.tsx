@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,8 @@ import { CancelMatchButton, OpponentCancelledDialog } from "@/components/match/C
 import { MatchRoomChat } from "@/components/match/MatchRoomChat";
 import { MatchAward, MatchBoard } from "@/components/match/MatchBoard";
 import { PrematchChecklist } from "@/components/match/PrematchChecklist";
+import { QuickPrematch } from "@/components/match/QuickPrematch";
+import { MatchdayStream } from "@/components/match/MatchdayStream";
 import { InPlayStreams, ScoreReportStatus, ScoreSubmit } from "@/components/match/ScoreSubmit";
 import { MobileButton } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +19,8 @@ import { toast } from "@/components/ui/sonner";
 import { matchRoomApi } from "@/lib/api/endpoints";
 import type { MatchRoom, StreamGate } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { canCancelUnstarted, fcMobilePlayerName, roomPhase, type RoomPhase } from "@/lib/play/playSteps";
+import { useMatchdayMetrics } from "@/lib/match/useMatchdayMetrics";
+import { canCancelUnstarted, fcMobilePlayerName, roomPhase, shouldAutoJoin, type RoomPhase } from "@/lib/play/playSteps";
 
 const ROOM_POLL_MS = 5000;
 
@@ -75,9 +78,25 @@ function PhasePanel({
     onError: (err: Error) => toast.error(err.message),
   });
   const run = (fn: () => Promise<unknown>) => action.mutate(fn);
+  const attempted = useRef(false);
+  const { mutate } = action;
+  useEffect(() => {
+    if (phase !== "join" || !room.mobileMatchdayV2) return;
+    const arrive = () => {
+      if (attempted.current || !shouldAutoJoin(room, userId, document.visibilityState === "visible")) return;
+      attempted.current = true;
+      mutate(() => matchRoomApi.join(code));
+    };
+    arrive();
+    document.addEventListener("visibilitychange", arrive);
+    return () => document.removeEventListener("visibilitychange", arrive);
+  }, [code, mutate, phase, room, userId]);
 
   switch (phase) {
     case "join":
+      if (room.mobileMatchdayV2 && !action.isError) {
+        return <ActionCard icon={Clock} title="Joining your match…" />;
+      }
       return (
         <ActionCard icon={ShieldCheck} title="You’ve been matched">
           <p className="text-sm text-muted-foreground font-medium">
@@ -88,7 +107,7 @@ function PhasePanel({
             disabled={action.isPending}
           >
             {action.isPending ? <Loader2 className="motion-safe:animate-spin" /> : <Zap />}
-            Join room
+            {room.mobileMatchdayV2 ? "Retry joining room" : "Join room"}
           </MobileButton>
         </ActionCard>
       );
@@ -105,6 +124,9 @@ function PhasePanel({
         </ActionCard>
       );
     case "prematch":
+      if (room.mobileMatchdayV2) {
+        return <QuickPrematch room={room} gate={gate} gateFailed={gateFailed} userId={userId} />;
+      }
       return <PrematchChecklist key={room.id} room={room} gate={gateFailed ? null : gate} userId={userId} />;
     case "in_play":
     case "confirm_score":
@@ -113,7 +135,15 @@ function PhasePanel({
           icon={phase === "in_play" ? Radio : CheckCircle2}
           title={phase === "in_play" ? "Match in progress" : "Report the final score"}
         >
-          {phase === "in_play" && (
+          {phase === "in_play" && room.mobileMatchdayV2 && (
+            <>
+              <p role="status" className="rounded-2xl bg-play-mint p-4 font-semibold">
+                Return to FC Mobile now. Start the game together there, then report the score at full time.
+              </p>
+              <MatchdayStream room={room} userId={userId} gate={gate} failed={gateFailed} inPlay />
+            </>
+          )}
+          {phase === "in_play" && !room.mobileMatchdayV2 && (
             <InPlayStreams
               gate={gate}
               failed={gateFailed}
@@ -149,12 +179,14 @@ function PhasePanel({
       return (
         <ActionCard icon={Clock} title={`Waiting for ${opponentName}`}>
           <ScoreReportStatus sealed />
+          <MobileButton asChild tone="secondary"><Link href="/play">Back to Play</Link></MobileButton>
         </ActionCard>
       );
     case "under_review":
       return (
         <ActionCard icon={ShieldCheck} title="Result under review">
           <ScoreReportStatus sealed={false} />
+          <MobileButton asChild tone="secondary"><Link href="/play">Back to Play</Link></MobileButton>
         </ActionCard>
       );
     case "finished":
@@ -195,6 +227,8 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
   const room = useQuery({
     queryKey: ["room", roomCode],
     queryFn: () => matchRoomApi.get(roomCode),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     refetchInterval: (query) => {
       const data = query.state.data;
       if (!data || data.matchStartedAt) return ROOM_POLL_MS;
@@ -202,11 +236,14 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
     },
   });
   const phase = room.data && user ? roomPhase(room.data, null, user.id) : null;
+  const trackSetupAction = useMatchdayMetrics(room.isFetchedAfterMount && user ? room.data : undefined, phase);
   const gateNeeded = phase === "prematch" || phase === "in_play";
   const gate = useQuery({
     queryKey: ["gate", roomCode],
     queryFn: () => matchRoomApi.streamGate(roomCode),
     enabled: gateNeeded,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     refetchInterval: gateNeeded ? ROOM_POLL_MS : false,
   });
 
@@ -215,17 +252,18 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
       ? fcMobilePlayerName(room.data.match.player1Id === user.id ? room.data.match.player2 : room.data.match.player1)
       : "Opponent";
 
-  if (room.error) {
+  if (room.error && !room.data) {
     return (
       <ActionCard icon={AlertTriangle} title="Room unavailable">
         <p className="text-sm text-muted-foreground">{(room.error as Error).message}</p>
+        <MobileButton disabled={room.isFetching} onClick={() => void room.refetch()}>Retry room</MobileButton>
         <MobileButton asChild tone="secondary">
           <Link href="/play">Back to Play</Link>
         </MobileButton>
       </ActionCard>
     );
   }
-  if (!room.data || !user || !phase) {
+  if (!room.data || !user || !phase || !room.isFetchedAfterMount) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-48 w-full rounded-[2rem]" />
@@ -239,7 +277,8 @@ function MatchRoomScreen({ roomCode }: { roomCode: string }) {
   return (
     <div className="pb-16 text-play-ink">
       <MatchBoard room={r} userId={user.id} phase={phase} />
-      <motion.div key={phase === "confirm_score" ? "in_play" : phase} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+      {room.isError && <p role="alert" className="mb-3 text-sm">Connection lost. Reconnecting to your match…</p>}
+      <motion.div onClickCapture={trackSetupAction} key={phase === "confirm_score" ? "in_play" : phase} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
         <PhasePanel phase={phase} room={r} gate={gate.data ?? null} gateFailed={gate.isError} userId={user.id} />
       </motion.div>
       {canCancelUnstarted(phase) && (
@@ -263,7 +302,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ roomCode: 
   const { roomCode } = use(params);
   return (
     <RequireAuth>
-      <MatchRoomScreen roomCode={roomCode} />
+      <MatchRoomScreen key={roomCode} roomCode={roomCode} />
     </RequireAuth>
   );
 }

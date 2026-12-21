@@ -40,6 +40,8 @@ export type RecentMatch = {
 
 export type PrizePeriodKind = "DAY" | "MONTH";
 
+export type RoomResume = { roomCode: string | null; status: "ACTIVE" | "PENDING" | null };
+
 export type QueueState =
   | { state: "IDLE"; lastMatchId?: string }
   | { state: "SEARCHING"; since: string }
@@ -111,6 +113,11 @@ export type MobileLobby = {
 };
 
 export type MobileLobbyAction = {
+  action: "ready";
+  revision: number;
+  side: MatchRoomSide;
+  kitColor: string;
+} | {
   action: "claim" | "takeover" | "share" | "confirm" | "release";
   revision: number;
   code?: string;
@@ -127,6 +134,7 @@ export type MatchRoomPlayer = {
 
 export type MatchRoom = {
   id: string;
+  mobileMatchdayV2?: boolean;
   roomCode: string;
   verificationCode?: string;
   status: "WAITING" | "ACTIVE" | "EXPIRED" | "COMPLETED";
@@ -179,6 +187,7 @@ export type MatchRoomChatList = {
 };
 
 export type StreamGate = {
+  providerError?: boolean;
   verificationCode: string;
   bothActivated: boolean;
   atLeastOneActivated: boolean;

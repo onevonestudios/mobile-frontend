@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import { DayPassSubscribeDialog } from "@/components/play/DayPassSubscribeDialog
 import { PhoneOnboardingDialog } from "@/components/play/PhoneOnboardingDialog";
 import { OAuthReturnToast } from "@/components/play/OAuthReturnToast";
 import { PlayDashboard } from "@/components/play/PlayDashboard";
+import { PracticeEntry } from "@/components/practice/PracticeEntry";
 import { Button, MobileButton } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
@@ -18,7 +19,7 @@ import { fcMobileApi } from "@/lib/api/endpoints";
 import type { FcMobileStatus, QueueState } from "@/lib/api/types";
 import { formatCoins } from "@/lib/format";
 import { PRESENCE_POLL_MS, QUEUE_KEY, STATUS_KEY } from "@/lib/play/queryKeys";
-import { nextPlayStep } from "@/lib/play/playSteps";
+import { nextPlayStep, playDestination } from "@/lib/play/playSteps";
 
 const QUEUE_POLL_MS = 4000;
 
@@ -53,7 +54,10 @@ function SetupAction({ status }: { status: FcMobileStatus }) {
 function QueuePanel({ queue, loading }: { queue?: QueueState; loading: boolean }) {
   const queryClient = useQueryClient();
   const reduced = useReducedMotion();
-  const onQueue = (state: QueueState) => queryClient.setQueryData(QUEUE_KEY, state);
+  const onQueue = async (state: QueueState) => {
+    await queryClient.cancelQueries({ queryKey: QUEUE_KEY });
+    queryClient.setQueryData(QUEUE_KEY, state);
+  };
   const join = useMutation({
     mutationFn: fcMobileApi.joinQueue,
     onSuccess: onQueue,
@@ -147,13 +151,33 @@ function PlayScreen() {
   const queue = useQuery({
     queryKey: QUEUE_KEY,
     queryFn: fcMobileApi.pollQueue,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     refetchInterval: (q) => (q.state.data?.state === "IDLE" ? false : QUEUE_POLL_MS),
     refetchIntervalInBackground: true,
   });
-  const matched = queue.data?.state === "MATCHED" ? queue.data : null;
+  const resume = useQuery({
+    queryKey: ["fc-mobile", "resume"],
+    queryFn: fcMobileApi.resume,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+  });
+  // A cached pairing can outlive the room, particularly after submitting a score.
+  const { matched, active, pending } = playDestination(
+    queue.isFetchedAfterMount && queue.isSuccess ? queue.data : undefined,
+    resume.isFetchedAfterMount && resume.isSuccess ? resume.data : undefined,
+  );
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (matched?.roomCode) router.push(`/match/${matched.roomCode}`);
-  }, [matched?.roomCode, router]);
+    if (!resume.isFetchedAfterMount || !active || opened.current === active) return;
+    opened.current = active;
+    router.replace(`/match/${encodeURIComponent(active)}`);
+  }, [active, resume.isFetchedAfterMount, router]);
+
+  if (!resume.isFetchedAfterMount) return <DashboardSkeleton />;
+  if (active && !matched?.roomCode) {
+    return <MobileButton asChild><Link href={`/match/${encodeURIComponent(active)}`}>Resume match</Link></MobileButton>;
+  }
 
   if (matched) {
     return (
@@ -168,7 +192,7 @@ function PlayScreen() {
           <motion.span className="truncate" initial={{ x: 30 }} animate={{ x: 0 }}>{matched.opponent.displayName || "Opponent"}</motion.span>
         </h1>
         {matched.roomCode ? (
-          <MobileButton asChild><Link href={`/match/${matched.roomCode}`}>Enter the room</Link></MobileButton>
+          <MobileButton asChild><Link href={`/match/${encodeURIComponent(matched.roomCode)}`}>Enter the room</Link></MobileButton>
         ) : (
           <div className="space-y-4">
             {retryRoom.isError || queue.isError ? (
@@ -194,11 +218,22 @@ function PlayScreen() {
   return (
     <>
       <OAuthReturnToast />
+      {pending && (
+        <MobileButton asChild tone="secondary" className="mb-3">
+          <Link href={`/match/${encodeURIComponent(pending)}`}>View pending result</Link>
+        </MobileButton>
+      )}
       <PlayDashboard status={status.data}>
-        {step === "ready" || queue.data?.state === "SEARCHING" ? (
-          <QueuePanel queue={queue.data} loading={queue.isLoading} />
+        {queue.isError || resume.isError ? (
+          <MobileButton disabled={queue.isFetching || resume.isFetching} onClick={() => {
+            void queue.refetch();
+            void resume.refetch();
+          }}>Retry checking for a match</MobileButton>
+        ) : step === "ready" || queue.data?.state === "SEARCHING" ? (
+          <QueuePanel queue={queue.data} loading={!queue.isFetchedAfterMount} />
         ) : <SetupAction key={step} status={status.data} />}
       </PlayDashboard>
+      <PracticeEntry />
       {(step === "pass" || step === "ready") && (
         <p className="mt-4 text-sm text-play-muted">
           After pairing, one player must go live on Twitch or YouTube before kickoff. Set it up in the room. The match is recorded for AI score verification.

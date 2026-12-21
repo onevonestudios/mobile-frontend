@@ -12,6 +12,7 @@ import type {
   MobilePlatform,
   QueueState,
   RecentMatch,
+  RoomResume,
   SessionUser,
   StreamGate,
   StreamPlatform,
@@ -75,6 +76,7 @@ export function periodQuery(kind: PrizePeriodKind, date?: string): string {
 }
 
 export const fcMobileApi = {
+  resume: () => api<RoomResume>("/fc-mobile/resume"),
   status: () => api<FcMobileStatus>("/fc-mobile/me"),
   recentMatches: () => api<RecentMatch[]>("/fc-mobile/me/recent-matches"),
   dismissWelcome: () => api<null>("/fc-mobile/me/welcome/dismiss", { method: "PUT" }),

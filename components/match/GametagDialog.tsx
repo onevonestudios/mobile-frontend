@@ -36,7 +36,9 @@ export function GametagDialog({
   onOpenChange,
   status,
   onConfirmed,
+  editOnly = false,
 }: {
+  editOnly?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   status: FcMobileStatus | undefined;
@@ -47,7 +49,7 @@ export function GametagDialog({
   const [editRequested, setEditRequested] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const mode = gametagDialogMode(status, editRequested);
+  const mode = gametagDialogMode(status, editOnly || editRequested);
   const value = draft ?? current;
 
   const resetEditor = () => {
@@ -97,7 +99,7 @@ export function GametagDialog({
               {save.isPending ? <><Loader2 className="motion-safe:animate-spin" /> Saving…</> : "Save IGN"}
             </MobileButton>
             {mode === "edit" && (
-              <MobileButton type="button" tone="secondary" disabled={save.isPending} onClick={resetEditor}>
+              <MobileButton type="button" tone="secondary" disabled={save.isPending} onClick={() => editOnly ? setOpen(false) : resetEditor()}>
                 Cancel
               </MobileButton>
             )}
