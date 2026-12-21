@@ -113,7 +113,7 @@ export function DayPassSubscribeDialog({
   const header = {
     offer: {
       art: "ticket", tone: "mint", title: "Today’s match pass",
-      description: "Play unlimited matches until midnight in Lagos.",
+      description: "Play unlimited matches until midnight",
     },
     "airtime-phone": {
       art: "phone", tone: "blue", title: "Pay with airtime",

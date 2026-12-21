@@ -30,7 +30,7 @@ The oneVone palette is the default on every mobile route and dialog, including b
 <Dialog open={open} onOpenChange={setOpen}>
   <MobileDialogContent
     art="ticket" tone="mint" title="Today’s match pass"
-    description="Play unlimited matches until midnight in Lagos."
+    description="Play unlimited matches until midnight."
     actions={<DialogClose asChild><MobileButton type="button">Got it</MobileButton></DialogClose>}
   >
     <PassSummary price={price} balance={balance} />

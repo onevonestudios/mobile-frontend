@@ -15,7 +15,7 @@ function HowToPlay({ pricing }: { pricing?: FcMobilePricing }) {
   const steps = [
     {
       icon: Ticket, title: "Get today’s pass", color: "bg-play-lilac",
-      body: `${pricing ? `A pass costs ${formatCoins(pricing.dayPassCoins)}.` : "Get a day pass to play."} Pay with coins or airtime and play unlimited matches until midnight in Lagos.`,
+      body: `${pricing ? `A pass costs ${formatCoins(pricing.dayPassCoins)}.` : "Get a day pass to play."} Pay with coins or airtime and play unlimited matches until midnight.`,
     },
     {
       icon: Shuffle, title: "Find an opponent", color: "bg-play-blue",
